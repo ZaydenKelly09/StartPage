@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Glass Clock + Weather</title>
+  <style>
+    :root {
+      --primary-glass: rgba(15, 23, 42, 0.72);
+      --accent-glass: rgba(148, 163, 253, 0.18);
+      --border-glass: rgba(148, 163, 253, 0.32);
+      --bg1: #1e3a8a;
+      --bg2: #0f172a;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      caret-color: transparent; /* hide text caret everywhere */
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      color: #e5e7eb;
+      background: radial-gradient(circle at 50% 50%, var(--bg1), var(--bg2));
+      overflow: hidden;
+      transition: background 0.4s ease;
+      user-select: none;
+    }
+
+    .wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px; /* tighter spacing between clock and shortcuts */
+      z-index: 1;
+    }
+
+    /* Glassmorphism clock */
+    .clock {
+      display: flex;
+      gap: 40px;
+      align-items: center;
+      padding: 40px 64px;
+      border-radius: 30px;
+      background:
+        radial-gradient(circle at top left, var(--accent-glass), transparent),
+        var(--primary-glass);
+      border: 1px solid var(--border-glass);
+      box-shadow:
+        0 26px 80px rgba(0, 0, 0, 0.82),
+        0 0 26px rgba(79, 70, 229, 0.32);
+      backdrop-filter: blur(22px) saturate(160%);
+    }
+
+    .date {
+      font-size: 3.4rem;
+      font-weight: 500;
+      color: #bfdbfe;
+    }
+
+    .time {
+      font-size: 4.6rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #e5e7ff;
+      text-shadow:
+        0 0 14px rgba(148, 163, 253, 0.4),
+        0 0 30px rgba(15, 23, 42, 0.9);
+    }
+
+    /* Soft reflection under clock */
+    .reflection {
+      margin-top: -8px;
+      width: 70%;
+      max-width: 540px;
+      height: 14px;
+      border-radius: 999px;
+      background: radial-gradient(circle at 50% 0,
+                  rgba(148, 163, 253, 0.2),
+                  transparent);
+      opacity: 0.35;
+      filter: blur(6px);
+      pointer-events: none;
+    }
+
+    /* Weather pill (top-left) */
+    .weather-pill {
+      position: fixed;
+      top: 24px;
+      left: 24px;
+      padding: 14px 22px;
+      border-radius: 999px;
+      font-size: 1.4rem;
+      font-weight: 500;
+      color: #e5e7eb;
+      background:
+        radial-gradient(circle at top left, rgba(148,163,253,.3), transparent),
+        rgba(15,23,42,.8);
+      border: 1px solid rgba(148,163,253,.32);
+      box-shadow: 0 16px 40px rgba(0,0,0,.65);
+      backdrop-filter: blur(18px) saturate(160%);
+      z-index: 50;
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity .35s ease, transform .35s ease;
+    }
+    .weather-pill.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Shortcuts */
+    .links {
+      display: flex;
+      gap: 30px;
+      align-items: center;
+      justify-content: center;
+      margin-top: 4px;
+    }
+
+    .link-icon {
+      width: 70px;
+      height: 70px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 20px;
+      padding: 10px;
+      background:
+        radial-gradient(circle at 0 0,
+          rgba(148, 163, 253, 0.3),
+          rgba(9, 9, 18, 0.98));
+      border: 1px solid rgba(148, 163, 253, 0.32);
+      box-shadow:
+        0 14px 32px rgba(0, 0, 0, 0.95),
+        0 0 14px rgba(56, 189, 248, 0.16);
+      backdrop-filter: blur(16px) saturate(180%);
+      transition: transform 0.18s ease, background 0.18s ease,
+                  box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+
+.link-icon img {
+  width: 90%;
+  height: 90%;
+  object-fit: contain;
+  display: block;
+  filter: invert(1) brightness(2);
+  transition: filter 0.2s ease;
+}
+
+
+    .link-icon:hover {
+      transform: translateY(-3px) scale(1.08);
+      background:
+        radial-gradient(circle at 0 0,
+          rgba(129, 140, 248, 0.55),
+          rgba(6, 8, 15, 1));
+      border-color: rgba(94, 234, 212, 0.42);
+      box-shadow:
+        0 18px 40px rgba(0, 0, 0, 1),
+        0 0 22px rgba(56, 189, 248, 0.4);
+    }
+
+    @media (max-width: 700px) {
+      .clock {
+        flex-direction: column;
+        gap: 14px;
+        padding: 24px 28px;
+      }
+      .date { font-size: 2.1rem; }
+      .time { font-size: 2.9rem; }
+      .link-icon {
+        width: 50px;
+        height: 50px;
+        border-radius: 14px;
+      }
+    }
+
+    body.aurora-mode {
+      transition: background 0.6s ease;
+    }
+  </style>
+</head>
+<body>
+  <!-- Weather pill -->
+  <div id="weather" class="weather-pill">Loading...</div>
+
+  <div class="wrapper">
+    <div class="clock">
+      <div class="date" id="date"></div>
+      <div class="time" id="time"></div>
+    </div>
+
+    <div class="reflection"></div>
+
+    <div class="links">
+      <a class="link-icon" href="https://www.youtube.com">
+        <img src="youtube.png" alt="YouTube" />
+      </a>
+      <a class="link-icon" href="https://www.reddit.com">
+        <img src="reddit.png" alt="Reddit" />
+      </a>
+      <a class="link-icon" href="https://mail.google.com">
+        <img src="gmail.png" alt="Gmail" />
+      </a>
+    </div>
+  </div>
+
+  <script>
+    /* ===== Clock ===== */
+    function pad(n){ return n.toString().padStart(2,"0"); }
+    function updateClock(){
+      const now = new Date();
+      const month = pad(now.getMonth()+1);
+      const day = pad(now.getDate());
+      const year = now.getFullYear();
+      const h = pad(now.getHours());
+      const m = pad(now.getMinutes());
+      const s = pad(now.getSeconds());
+      document.getElementById("date").textContent = `${month}/${day}/${year}`;
+      document.getElementById("time").textContent = `${h}:${m}:${s}`;
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    /* ===== Background + Easter Egg (Shift+E) ===== */
+    let targetX=50, targetY=50, currentX=50, currentY=50, auroraMode=false;
+    document.addEventListener("mousemove",(e)=>{
+      targetX=(e.clientX/window.innerWidth)*100;
+      targetY=(e.clientY/window.innerHeight)*100;
+    });
+    document.addEventListener("keydown",(e)=>{
+      if(e.shiftKey && (e.key==="E"||e.key==="e")){
+        auroraMode=!auroraMode;
+        document.body.classList.toggle("aurora-mode", auroraMode);
+      }
+    });
+    function animateBG(){
+      currentX += (targetX-currentX)*0.04;
+      currentY += (targetY-currentY)*0.04;
+      if (!auroraMode) {
+  document.body.style.background =
+    `radial-gradient(circle at ${currentX}% ${currentY}%, #5b21b6, #1e1b4b 60%, #0f172a 100%)`;
+      } else {
+        document.body.style.background =
+          `radial-gradient(circle at ${currentX}% ${currentY}%, rgba(124,58,237,0.45), #020817),
+           radial-gradient(circle at ${100-currentX}% ${100-currentY}%, rgba(56,189,248,0.32), transparent),
+           radial-gradient(circle at ${currentY}% ${currentX}%, rgba(22,163,74,0.22), #020817)`;
+      }
+      requestAnimationFrame(animateBG);
+    }
+    animateBG();
+
+    /* ===== WeatherAPI.com =====
+       1) Get your key from https://www.weatherapi.com/
+       2) Paste it below.
+    */
+    const WEATHER_KEY = "820ea1eba38843958e5154240251211";       // <-- put your key here
+    const FALLBACK_CITY = "Boise";                 // fallback if geolocation denied
+    const WX_CACHE_KEY = "wx_cache_v3";
+    const WX_CACHE_MS  = 10 * 60 * 1000;          // 10 minutes
+
+    async function getWeather(){
+      // serve from cache if fresh
+      const cached = localStorage.getItem(WX_CACHE_KEY);
+      if(cached){
+        const data = JSON.parse(cached);
+        if(Date.now() - data._ts < WX_CACHE_MS){
+          renderWeather(data);
+          return;
+        }
+      }
+
+      let url;
+      try {
+        const pos = await new Promise((res, rej)=>
+          navigator.geolocation.getCurrentPosition(res, rej, {timeout: 8000})
+        );
+        const { latitude: lat, longitude: lon } = pos.coords;
+        url = `https://api.weatherapi.com/v1/current.json?key=${WEATHER_KEY}&q=${lat},${lon}`;
+      } catch {
+        url = `https://api.weatherapi.com/v1/current.json?key=${WEATHER_KEY}&q=${encodeURIComponent(FALLBACK_CITY)}`;
+      }
+
+      try{
+        const r = await fetch(url);
+        if(!r.ok) throw new Error("weather fetch failed");
+        const json = await r.json();
+        json._ts = Date.now();
+        localStorage.setItem(WX_CACHE_KEY, JSON.stringify(json));
+        renderWeather(json);
+      } catch(e){
+        const el = document.getElementById("weather");
+        el.textContent = "Weather unavailable";
+        el.classList.add("show");
+      }
+    }
+
+    function renderWeather(wx){
+      const el = document.getElementById("weather");
+      const temp = Math.round(wx.current.temp_f);
+      const city = wx.location.name || "";
+      el.textContent = `${temp}°F  •  ${city}`;
+      el.classList.add("show"); // fade it in
+    }
+
+    getWeather();
+  </script>
+</body>
+</html>
